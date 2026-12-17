@@ -1,0 +1,1168 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#111315" />
+  <title>Учет транспорта и погрузки</title>
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Cargo Tracker" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --bg-main: #111315;
+      --bg-card: #1a1d21;
+      --bg-input: #22262b;
+      --border: #2f353d;
+      --border-strong: #3a414b;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --accent: #f97316;
+      --accent-hover: #ea580c;
+      --accent-soft: #fb923c;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      background: var(--bg-main);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      padding-bottom: 84px;
+    }
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+    }
+    .input-base {
+      width: 100%;
+      background: var(--bg-input);
+      border: 1px solid var(--border-strong);
+      color: var(--text);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 14px;
+      outline: none;
+      transition: border-color .15s ease, box-shadow .15s ease;
+    }
+    .input-base:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(249, 115, 22, 0.22);
+    }
+    .input-auto {
+      background: #25201b;
+      border-color: rgba(249, 115, 22, 0.5);
+      color: #fdba74;
+      font-weight: 700;
+    }
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+      font-weight: 600;
+      border-radius: 12px;
+      transition: background .15s ease, transform .1s ease;
+    }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-primary:active { transform: scale(0.98); }
+    .btn-secondary {
+      background: #22262b;
+      border: 1px solid var(--border-strong);
+      color: #e5e7eb;
+      font-weight: 500;
+      border-radius: 12px;
+    }
+    .btn-secondary:active { transform: scale(0.98); }
+    .tab-btn.active { color: var(--accent); }
+    .hide-scrollbar::-webkit-scrollbar { display: none; }
+    .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.72);
+      backdrop-filter: blur(4px); z-index: 60;
+      display: none; align-items: flex-end; justify-content: center;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-sheet {
+      width: 100%; max-width: 640px; max-height: 92vh;
+      background: var(--bg-card); border-top: 1px solid var(--border-strong);
+      border-radius: 24px 24px 0 0; overflow: hidden;
+      display: flex; flex-direction: column;
+    }
+    @media (min-width: 640px) {
+      .modal-backdrop { align-items: center; padding: 16px; }
+      .modal-sheet { border-radius: 20px; border: 1px solid var(--border-strong); max-height: 88vh; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Header -->
+  <header class="sticky top-0 z-30 bg-[#1a1d21]/95 backdrop-blur border-b border-[#2f353d]">
+    <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-orange-500/15 border border-orange-500/40 flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5 text-orange-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 7h11v8H3zM14 10h4l3 3v2h-7zM6 18a2 2 0 104 0 2 2 0 00-4 0zm10 0a2 2 0 104 0 2 2 0 00-4 0z"/>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 id="headerTitle" class="text-base font-bold leading-tight truncate">Транспорт</h1>
+          <p class="text-[11px] text-gray-400 truncate">Учет транспорта и погрузки</p>
+        </div>
+      </div>
+      <button id="openAddTopBtn" class="btn-primary px-3.5 py-2 text-sm flex items-center gap-1.5 shrink-0">
+        <span class="text-lg leading-none">+</span>
+        <span>Добавить</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="max-w-3xl mx-auto px-4 pt-4 pb-8 space-y-4">
+
+    <!-- VIEW: TRANSPORT -->
+    <section id="viewTransport" class="space-y-4">
+      <!-- Search & Sort -->
+      <div class="flex items-center gap-2">
+        <div class="relative flex-1">
+          <input id="searchInput" type="text" placeholder="Поиск: тип, номер, фирма..." class="input-base pl-9 text-sm" />
+          <svg class="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/>
+          </svg>
+        </div>
+        <select id="sortSelect" class="input-base w-auto text-xs pr-7">
+          <option value="date_desc">Дата ↓</option>
+          <option value="date_asc">Дата ↑</option>
+          <option value="priority_desc">Приоритет ↓</option>
+          <option value="priority_asc">Приоритет ↑</option>
+          <option value="volume_desc">Объём ↓</option>
+        </select>
+      </div>
+
+      <!-- Summary Panel -->
+      <div class="card p-3.5">
+        <button id="toggleSummaryBtn" class="w-full flex items-center justify-between text-left">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-orange-500"></span>
+            <span class="text-sm font-semibold">Итоги и загрузка</span>
+            <span id="summarySelectedBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-orange-500/15 text-orange-300 border border-orange-500/30">0 отмечено</span>
+          </div>
+          <svg id="summaryChevron" class="w-4 h-4 text-gray-400 transition-transform" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+          </svg>
+        </button>
+
+        <div id="summaryBody" class="mt-3 pt-3 border-t border-[#2f353d] space-y-3">
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+            <div class="bg-[#22262b] rounded-xl p-2.5 border border-[#2f353d]">
+              <div class="text-[11px] text-gray-400">Объём товара</div>
+              <div id="sumVolume" class="text-sm font-bold text-orange-300 mt-0.5">0 м³</div>
+            </div>
+            <div class="bg-[#22262b] rounded-xl p-2.5 border border-[#2f353d]">
+              <div class="text-[11px] text-gray-400">Нетто</div>
+              <div id="sumNet" class="text-sm font-bold text-gray-100 mt-0.5">0 кг</div>
+            </div>
+            <div class="bg-[#22262b] rounded-xl p-2.5 border border-[#2f353d]">
+              <div class="text-[11px] text-gray-400">Брутто</div>
+              <div id="sumGross" class="text-sm font-bold text-gray-100 mt-0.5">0 кг</div>
+            </div>
+            <div class="bg-[#22262b] rounded-xl p-2.5 border border-[#2f353d]">
+              <div class="text-[11px] text-gray-400">Сумма инвойсов</div>
+              <div id="sumInvoice" class="text-xs font-bold text-orange-300 mt-1 break-words">0</div>
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <div>
+              <div class="flex justify-between text-[11px] text-gray-400 mb-1">
+                <span>Заполнение по объёму (от лимита)</span>
+                <span id="volProgressLabel">0 / 90 м³</span>
+              </div>
+              <div class="w-full h-2 bg-[#22262b] rounded-full overflow-hidden">
+                <div id="volProgressBar" class="h-full bg-orange-500 rounded-full transition-all" style="width:0%"></div>
+              </div>
+            </div>
+            <div>
+              <div class="flex justify-between text-[11px] text-gray-400 mb-1">
+                <span>Заполнение по весу брутто (от лимита)</span>
+                <span id="weightProgressLabel">0 / 22000 кг</span>
+              </div>
+              <div class="w-full h-2 bg-[#22262b] rounded-full overflow-hidden">
+                <div id="weightProgressBar" class="h-full bg-amber-500 rounded-full transition-all" style="width:0%"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Cards Container -->
+      <div id="cardsContainer" class="space-y-3"></div>
+
+      <!-- Empty State -->
+      <div id="emptyState" class="card p-8 text-center space-y-3 hidden">
+        <div class="w-14 h-14 mx-auto rounded-2xl bg-orange-500/10 border border-orange-500/25 flex items-center justify-center">
+          <svg class="w-7 h-7 text-orange-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 7h11v8H3zM14 10h4l3 3v2h-7zM6 18a2 2 0 104 0 2 2 0 00-4 0zm10 0a2 2 0 104 0 2 2 0 00-4 0z"/>
+          </svg>
+        </div>
+        <h3 class="text-base font-semibold">Список транспорта пуст</h3>
+        <p class="text-xs text-gray-400 max-w-xs mx-auto">Нажмите «+ Добавить транспорт», чтобы внести машину, 5 блоков фирм, даты погрузки и суммы инвойсов.</p>
+        <button id="emptyAddBtn" class="btn-primary px-5 py-2.5 text-sm">+ Добавить транспорт</button>
+      </div>
+    </section>
+
+    <!-- VIEW: CALENDAR -->
+    <section id="viewCalendar" class="space-y-4 hidden">
+      <div class="card p-4">
+        <div class="flex items-center justify-between mb-4">
+          <button id="calPrevBtn" class="btn-secondary w-9 h-9 flex items-center justify-center">‹</button>
+          <h2 id="calMonthLabel" class="text-sm font-bold capitalize"></h2>
+          <button id="calNextBtn" class="btn-secondary w-9 h-9 flex items-center justify-center">›</button>
+        </div>
+        <div class="grid grid-cols-7 gap-1 text-center text-[11px] text-gray-400 mb-2">
+          <div>Пн</div><div>Вт</div><div>Ср</div><div>Чт</div><div>Пт</div><div>Сб</div><div>Вс</div>
+        </div>
+        <div id="calGrid" class="grid grid-cols-7 gap-1.5"></div>
+      </div>
+      <div class="card p-4 space-y-2.5">
+        <h3 id="calSelectedTitle" class="text-sm font-semibold text-orange-300">Выберите дату</h3>
+        <div id="calDayItems" class="space-y-2 text-xs text-gray-300"></div>
+      </div>
+    </section>
+
+    <!-- VIEW: SETTINGS / ME -->
+    <section id="viewSettings" class="space-y-4 hidden">
+      <!-- Limits -->
+      <div class="card p-4 space-y-3">
+        <h2 class="text-sm font-bold">Лимиты загрузки по умолчанию</h2>
+        <div class="grid grid-cols-2 gap-3 items-end">
+          <div>
+            <label class="block text-xs text-gray-400 mb-1">Лимит объёма (м³)</label>
+            <input id="settingVolLimit" type="number" step="any" class="input-base" value="90" />
+          </div>
+          <div>
+            <label class="block text-xs text-gray-400 mb-1">Лимит веса брутто (кг)</label>
+            <input id="settingWeightLimit" type="number" step="any" class="input-base" value="22000" />
+          </div>
+        </div>
+        <button id="saveLimitsBtn" class="btn-primary w-full py-2.5 text-sm">Сохранить лимиты</button>
+      </div>
+
+      <!-- Backup & Restore -->
+      <div class="card p-4 space-y-3">
+        <div>
+          <h2 class="text-sm font-bold">Бэкап и экспорт данных</h2>
+          <p class="text-[11px] text-gray-400 mt-0.5">Сохраняйте полную резервную копию в JSON перед переносом или обновлением.</p>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <button id="exportJsonBtn" class="btn-primary py-2.5 px-4 text-sm">Скачать бэкап (.json)</button>
+          <button id="importJsonBtn" class="btn-secondary py-2.5 px-4 text-sm">Восстановить из JSON</button>
+          <input id="importJsonFile" type="file" accept=".json,application/json" class="hidden" />
+        </div>
+        <button id="exportCsvBtn" class="btn-secondary w-full py-2.5 px-4 text-sm border-orange-500/40 text-orange-300">Экспорт в CSV (Excel)</button>
+      </div>
+
+      <!-- Custom Fields / Modules Builder -->
+      <div class="card p-4 space-y-3">
+        <div>
+          <h2 class="text-sm font-bold">Поля / Модули (расширение)</h2>
+          <p class="text-[11px] text-gray-400 mt-0.5">Добавляйте свои поля (например, GTIP, Номер инвойса, EUR.1, Статус).</p>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <input id="newFieldLabel" type="text" placeholder="Название поля (напр. Статус)" class="input-base text-xs" />
+          <select id="newFieldType" class="input-base text-xs">
+            <option value="text">Текст</option>
+            <option value="number">Число</option>
+            <option value="select">Список вариантов</option>
+          </select>
+        </div>
+        <input id="newFieldOptions" type="text" placeholder="Варианты через запятую (только для списка)" class="input-base text-xs hidden" />
+        <button id="addCustomFieldBtn" class="btn-primary w-full py-2 text-xs">+ Добавить поле</button>
+        <div id="customFieldsList" class="space-y-2 pt-1"></div>
+      </div>
+
+      <!-- Priority Legend -->
+      <div class="card p-4 space-y-2.5">
+        <h2 class="text-sm font-bold">Шкала приоритетов (1–10)</h2>
+        <div id="priorityLegend" class="grid grid-cols-5 gap-2"></div>
+      </div>
+
+      <!-- Danger Zone -->
+      <div class="card p-4 space-y-2 border-red-900/50">
+        <h2 class="text-sm font-bold text-red-400">Очистка данных</h2>
+        <p class="text-[11px] text-gray-400">Удалит все записи транспорта из памяти телефона. Сначала сделайте JSON-бэкап.</p>
+        <button id="clearAllBtn" class="w-full py-2.5 rounded-xl bg-red-600/20 border border-red-500/40 text-red-300 text-sm font-semibold">Очистить всё</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Floating Add Button -->
+  <button id="fabAddBtn" class="fixed right-4 bottom-20 z-30 w-14 h-14 rounded-2xl bg-orange-500 hover:bg-orange-600 text-white shadow-lg shadow-orange-950/60 flex items-center justify-center text-3xl leading-none active:scale-95 transition">+</button>
+
+  <!-- Bottom Navigation -->
+  <nav class="fixed bottom-0 left-0 right-0 z-40 bg-[#1a1d21]/95 backdrop-blur border-t border-[#2f353d]">
+    <div class="max-w-3xl mx-auto grid grid-cols-3 h-16">
+      <button data-tab="transport" class="tab-btn active flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-gray-400">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 7h11v8H3zM14 10h4l3 3v2h-7zM6 18a2 2 0 104 0 2 2 0 00-4 0zm10 0a2 2 0 104 0 2 2 0 00-4 0z"/>
+        </svg>
+        <span>Транспорт</span>
+      </button>
+      <button data-tab="calendar" class="tab-btn flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-gray-400">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+        </svg>
+        <span>Календарь</span>
+      </button>
+      <button data-tab="settings" class="tab-btn flex flex-col items-center justify-center gap-1 text-[11px] font-medium text-gray-400">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 15a3 3 0 100-6 3 3 0 000 6z"/>
+          <path stroke-linecap="round" stroke-linejoin="round" d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09a1.65 1.65 0 00-1-1.51 1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09a1.65 1.65 0 001.51-1 1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33h.09a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82v.09a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z"/>
+        </svg>
+        <span>Мое</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Add / Edit Modal -->
+  <div id="transportModal" class="modal-backdrop">
+    <div class="modal-sheet">
+      <div class="px-4 py-3.5 border-b border-[#2f353d] flex items-center justify-between bg-[#1a1d21] shrink-0">
+        <h2 id="modalTitle" class="text-base font-bold">Добавить транспорт</h2>
+        <button id="closeModalBtn" class="w-8 h-8 rounded-lg bg-[#22262b] text-gray-300 flex items-center justify-center text-lg">×</button>
+      </div>
+
+      <form id="transportForm" class="p-4 overflow-y-auto space-y-4 hide-scrollbar">
+        <input type="hidden" id="editItemId" />
+
+        <!-- Type & Volume -->
+        <div class="grid grid-cols-2 gap-3 items-end">
+          <div>
+            <label class="block text-xs font-medium text-gray-300 mb-1">Тип транспорта *</label>
+            <input id="vehicleType" list="vehicleTypesList" required placeholder="Тент / Реф / Мега" class="input-base" />
+            <datalist id="vehicleTypesList">
+              <option value="Тент 86 м³"></option>
+              <option value="Тент 92 м³"></option>
+              <option value="Мега 100 м³"></option>
+              <option value="Рефрижератор 86 м³"></option>
+              <option value="Контейнер 40HC"></option>
+              <option value="Бус 15 м³"></option>
+            </datalist>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-gray-300 mb-1">Объем транспорта (м³)</label>
+            <input id="vehicleVolume" type="text" inputmode="decimal" placeholder="90" class="input-base" />
+          </div>
+        </div>
+
+        <!-- Truck Number -->
+        <div>
+          <label class="block text-xs font-medium text-gray-300 mb-1">Номер машины</label>
+          <input id="truckNumber" type="text" placeholder="AA 123 BB / K AB 456" class="input-base uppercase" />
+        </div>
+
+        <!-- Category & Order Date -->
+        <div class="grid grid-cols-2 gap-3 items-end">
+          <div>
+            <label class="block text-xs font-medium text-gray-300 mb-1">Категория</label>
+            <input id="category" list="categoriesList" placeholder="Импорт / Сборный" class="input-base" />
+            <datalist id="categoriesList">
+              <option value="Импорт TR-MD"></option>
+              <option value="Сборный груз"></option>
+              <option value="Полная фура"></option>
+              <option value="Срочный"></option>
+            </datalist>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-gray-300 mb-1">Дата заказа транспорта</label>
+            <input id="orderDate" type="date" class="input-base" />
+          </div>
+        </div>
+
+        <!-- Tare & Auto Volume -->
+        <div class="grid grid-cols-2 gap-3 items-end">
+          <div>
+            <label class="block text-xs font-medium text-gray-300 mb-1">Тара транспорта (кг)</label>
+            <input id="vehicleTare" type="text" inputmode="decimal" placeholder="0" class="input-base" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-orange-300 mb-1">Объем товара (м³) <span class="text-[10px]">(авто)</span></label>
+            <input id="totalGoodsVolume" type="text" readonly class="input-base input-auto" value="0" />
+          </div>
+        </div>
+
+        <!-- Auto Net & Gross Weight -->
+        <div class="grid grid-cols-2 gap-3 items-end">
+          <div>
+            <label class="block text-xs font-medium text-orange-300 mb-1">Общий вес нетто (кг) <span class="text-[10px]">(авто)</span></label>
+            <input id="totalNetWeight" type="text" readonly class="input-base input-auto" value="0" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-orange-300 mb-1">Общий вес брутто (кг) <span class="text-[10px]">(авто)</span></label>
+            <input id="totalGrossWeight" type="text" readonly class="input-base input-auto" value="0" />
+          </div>
+        </div>
+
+        <!-- Auto Total Sum -->
+        <div>
+          <label class="block text-xs font-medium text-orange-300 mb-1">Сумма <span class="text-[10px]">(авто)</span></label>
+          <input id="totalInvoiceDisplay" type="text" readonly class="input-base input-auto" value="0" />
+        </div>
+
+        <!-- 5 Cargo Blocks -->
+        <div class="space-y-3 pt-1">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-orange-400">Данные груза / инвойса (5 блоков)</h3>
+          </div>
+          <div id="cargoBlocksContainer" class="space-y-3"></div>
+        </div>
+
+        <!-- Custom Fields Container -->
+        <div id="customFieldsFormSection" class="space-y-3 hidden pt-1">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-orange-400">Дополнительные поля</h3>
+          <div id="customFieldsFormContainer" class="space-y-3"></div>
+        </div>
+
+        <!-- Priority 1-10 -->
+        <div class="space-y-2 pt-1">
+          <label class="block text-xs font-medium text-gray-300">Приоритет / метка (1–10)</label>
+          <div id="priorityGrid" class="grid grid-cols-5 gap-2"></div>
+        </div>
+
+        <!-- Save & Cancel -->
+        <div class="flex gap-2.5 pt-2 pb-2">
+          <button type="button" id="cancelModalBtn" class="btn-secondary flex-1 py-3 text-sm">Отмена</button>
+          <button type="submit" class="btn-primary flex-1 py-3 text-sm">Сохранить</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl bg-[#22262b] border border-orange-500/50 text-xs font-medium text-white shadow-lg opacity-0 pointer-events-none transition-opacity"></div>
+
+  <script>
+    (function () {
+      const STORAGE_ITEMS_KEY = 'cargo_tracker_items_v2';
+      const STORAGE_SETTINGS_KEY = 'cargo_tracker_settings_v2';
+      const STORAGE_FIELDS_KEY = 'cargo_tracker_custom_fields_v2';
+
+      const PRIORITY_COLORS = {
+        1: '#ef4444', 2: '#f97316', 3: '#f59e0b', 4: '#eab308', 5: '#84cc16',
+        6: '#22c55e', 7: '#10b981', 8: '#14b8a6', 9: '#06b6d4', 10: '#3b82f6'
+      };
+
+      const DEFAULT_SETTINGS = { volLimit: 90, weightLimit: 22000 };
+
+      let items = [];
+      let settings = { ...DEFAULT_SETTINGS };
+      let customFields = [];
+      let selectedPriority = 10;
+      let calDate = new Date();
+      let calSelectedIso = '';
+      let summaryOpen = true;
+      const registeredModules = [];
+
+      // Public Extensibility API
+      window.CargoApp = {
+        version: '2.0',
+        registerModule(mod) {
+          if (mod && mod.name) registeredModules.push(mod);
+        },
+        getItems: () => [...items],
+        getSettings: () => ({ ...settings }),
+        exportBackup: () => exportJsonBackup()
+      };
+
+      const parseNum = (v) => {
+        if (v === null || v === undefined || v === '') return 0;
+        const n = parseFloat(String(v).replace(/\s+/g, '').replace(',', '.'));
+        return Number.isFinite(n) ? n : 0;
+      };
+
+      const roundNum = (n, dec = 3) => {
+        const f = Math.pow(10, dec);
+        return Math.round(n * f) / f;
+      };
+
+      const fmtNum = (n) => {
+        const r = roundNum(n, 3);
+        return r.toLocaleString('ru-RU', { maximumFractionDigits: 3 });
+      };
+
+      const fmtMoney = (usd, eur) => {
+        const parts = [];
+        if (usd > 0) parts.push('$' + roundNum(usd, 2).toLocaleString('ru-RU', { maximumFractionDigits: 2 }));
+        if (eur > 0) parts.push('€' + roundNum(eur, 2).toLocaleString('ru-RU', { maximumFractionDigits: 2 }));
+        return parts.length ? parts.join(' + ') : '0';
+      };
+
+      const fmtDate = (iso) => {
+        if (!iso || !iso.includes('-')) return iso || '';
+        const [y, m, d] = iso.split('-');
+        return `${d}.${m}.${y}`;
+      };
+
+      const todayIso = () => new Date().toISOString().slice(0, 10);
+
+      const showToast = (msg) => {
+        const t = document.getElementById('toast');
+        t.textContent = msg;
+        t.classList.remove('opacity-0');
+        setTimeout(() => t.classList.add('opacity-0'), 2200);
+      };
+
+      const normalizeItem = (raw) => {
+        const cargos = Array.isArray(raw.cargos) ? raw.cargos : [];
+        while (cargos.length < 5) {
+          cargos.push({ firm: '', loadingDate: '', volume: 0, netWeight: 0, grossWeight: 0, invoiceValue: 0, invoiceCurrency: 'USD' });
+        }
+        const safeCargos = cargos.slice(0, 5).map(c => ({
+          firm: c.firm || '',
+          loadingDate: c.loadingDate || '',
+          volume: parseNum(c.volume),
+          netWeight: parseNum(c.netWeight),
+          grossWeight: parseNum(c.grossWeight),
+          invoiceValue: parseNum(c.invoiceValue),
+          invoiceCurrency: c.invoiceCurrency === 'EUR' ? 'EUR' : 'USD'
+        }));
+        const totalGoodsVolume = roundNum(safeCargos.reduce((s, c) => s + c.volume, 0), 3);
+        const totalNetWeight = roundNum(safeCargos.reduce((s, c) => s + c.netWeight, 0), 3);
+        const totalGrossWeight = roundNum(safeCargos.reduce((s, c) => s + c.grossWeight, 0), 3);
+        const totalInvoiceUSD = roundNum(safeCargos.filter(c => c.invoiceCurrency === 'USD').reduce((s, c) => s + c.invoiceValue, 0), 2);
+        const totalInvoiceEUR = roundNum(safeCargos.filter(c => c.invoiceCurrency === 'EUR').reduce((s, c) => s + c.invoiceValue, 0), 2);
+
+        return {
+          id: raw.id || ('id_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7)),
+          checked: Boolean(raw.checked),
+          vehicleType: raw.vehicleType || '',
+          vehicleVolume: parseNum(raw.vehicleVolume),
+          truckNumber: (raw.truckNumber || '').toUpperCase(),
+          category: raw.category || '',
+          orderDate: raw.orderDate || todayIso(),
+          vehicleTare: parseNum(raw.vehicleTare),
+          totalGoodsVolume,
+          totalNetWeight,
+          totalGrossWeight,
+          totalInvoiceUSD,
+          totalInvoiceEUR,
+          cargos: safeCargos,
+          customValues: raw.customValues && typeof raw.customValues === 'object' ? raw.customValues : {},
+          priority: Math.min(10, Math.max(1, parseInt(raw.priority, 10) || 10))
+        };
+      };
+
+      const loadData = () => {
+        try {
+          const savedItems = JSON.parse(localStorage.getItem(STORAGE_ITEMS_KEY) || '[]');
+          items = Array.isArray(savedItems) ? savedItems.map(normalizeItem) : [];
+        } catch { items = []; }
+
+        try {
+          const savedSettings = JSON.parse(localStorage.getItem(STORAGE_SETTINGS_KEY) || 'null');
+          settings = savedSettings ? { ...DEFAULT_SETTINGS, ...savedSettings } : { ...DEFAULT_SETTINGS };
+        } catch { settings = { ...DEFAULT_SETTINGS }; }
+
+        try {
+          const savedFields = JSON.parse(localStorage.getItem(STORAGE_FIELDS_KEY) || '[]');
+          customFields = Array.isArray(savedFields) ? savedFields : [];
+        } catch { customFields = []; }
+
+        document.getElementById('settingVolLimit').value = settings.volLimit;
+        document.getElementById('settingWeightLimit').value = settings.weightLimit;
+      };
+
+      const saveData = () => {
+        localStorage.setItem(STORAGE_ITEMS_KEY, JSON.stringify(items));
+        localStorage.setItem(STORAGE_SETTINGS_KEY, JSON.stringify(settings));
+        localStorage.setItem(STORAGE_FIELDS_KEY, JSON.stringify(customFields));
+      };
+
+      const buildCargoBlocks = () => {
+        const container = document.getElementById('cargoBlocksContainer');
+        container.innerHTML = '';
+        for (let i = 0; i < 5; i++) {
+          const block = document.createElement('div');
+          block.className = 'p-3 rounded-xl bg-[#22262b] border border-[#2f353d] space-y-2.5';
+          block.innerHTML = `
+            <div class="text-[11px] font-bold text-orange-400">Фирма / груз ${i + 1}</div>
+            <div>
+              <label class="block text-[11px] text-gray-300 mb-1">Название фирмы</label>
+              <input id="cargoFirm_${i}" type="text" placeholder="Irak plastik, Furmaks, Nakra" class="input-base text-xs bg-[#1a1d21]" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-gray-300 mb-1">Дата погрузки</label>
+              <input id="cargoLoadingDate_${i}" type="date" class="input-base text-xs bg-[#1a1d21]" />
+            </div>
+            <div class="grid grid-cols-3 gap-2 items-end">
+              <div>
+                <label class="block text-[10px] text-gray-300 mb-1 leading-tight">Объем груза (м³)</label>
+                <input id="cargoVol_${i}" type="text" inputmode="decimal" placeholder="0" class="input-base text-xs bg-[#1a1d21] cargo-calc" />
+              </div>
+              <div>
+                <label class="block text-[10px] text-gray-300 mb-1 leading-tight">Вес нетто (кг)</label>
+                <input id="cargoNet_${i}" type="text" inputmode="decimal" placeholder="0" class="input-base text-xs bg-[#1a1d21] cargo-calc" />
+              </div>
+              <div>
+                <label class="block text-[10px] text-gray-300 mb-1 leading-tight">Вес брутто (кг)</label>
+                <input id="cargoGross_${i}" type="text" inputmode="decimal" placeholder="0" class="input-base text-xs bg-[#1a1d21] cargo-calc" />
+              </div>
+            </div>
+            <div class="grid grid-cols-3 gap-2 items-end">
+              <div class="col-span-2">
+                <label class="block text-[11px] text-gray-300 mb-1">Стоимость инвойса</label>
+                <input id="cargoInv_${i}" type="text" inputmode="decimal" placeholder="0" class="input-base text-xs bg-[#1a1d21] cargo-calc" />
+              </div>
+              <div>
+                <label class="block text-[11px] text-gray-300 mb-1">Валюта</label>
+                <select id="cargoCur_${i}" class="input-base text-xs bg-[#1a1d21] cargo-calc">
+                  <option value="USD">$ USD</option>
+                  <option value="EUR">€ EUR</option>
+                </select>
+              </div>
+            </div>
+          `;
+          container.appendChild(block);
+        }
+      };
+
+      const buildPriorityControls = () => {
+        const grid = document.getElementById('priorityGrid');
+        const legend = document.getElementById('priorityLegend');
+        grid.innerHTML = '';
+        legend.innerHTML = '';
+        for (let p = 1; p <= 10; p++) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.dataset.priority = p;
+          btn.textContent = p;
+          btn.className = 'h-10 rounded-xl text-sm font-bold border transition';
+          btn.addEventListener('click', () => {
+            selectedPriority = p;
+            updatePriorityUI();
+          });
+          grid.appendChild(btn);
+
+          const leg = document.createElement('div');
+          leg.className = 'h-8 rounded-lg flex items-center justify-center text-xs font-bold text-white';
+          leg.style.background = PRIORITY_COLORS[p];
+          leg.textContent = p;
+          legend.appendChild(leg);
+        }
+        updatePriorityUI();
+      };
+
+      const updatePriorityUI = () => {
+        document.querySelectorAll('#priorityGrid button').forEach(btn => {
+          const p = parseInt(btn.dataset.priority, 10);
+          const color = PRIORITY_COLORS[p];
+          if (p === selectedPriority) {
+            btn.style.background = color;
+            btn.style.borderColor = '#fff';
+            btn.style.color = '#fff';
+          } else {
+            btn.style.background = '#22262b';
+            btn.style.borderColor = color;
+            btn.style.color = color;
+          }
+        });
+      };
+
+      const recalculateTotals = () => {
+        let vol = 0, net = 0, gross = 0, usd = 0, eur = 0;
+        for (let i = 0; i < 5; i++) {
+          vol += parseNum(document.getElementById(`cargoVol_${i}`)?.value);
+          net += parseNum(document.getElementById(`cargoNet_${i}`)?.value);
+          gross += parseNum(document.getElementById(`cargoGross_${i}`)?.value);
+          const inv = parseNum(document.getElementById(`cargoInv_${i}`)?.value);
+          const cur = document.getElementById(`cargoCur_${i}`)?.value || 'USD';
+          if (cur === 'EUR') eur += inv; else usd += inv;
+        }
+        document.getElementById('totalGoodsVolume').value = roundNum(vol, 3);
+        document.getElementById('totalNetWeight').value = roundNum(net, 3);
+        document.getElementById('totalGrossWeight').value = roundNum(gross, 3);
+        document.getElementById('totalInvoiceDisplay').value = fmtMoney(usd, eur);
+      };
+
+      const renderCustomFieldsForm = (values = {}) => {
+        const section = document.getElementById('customFieldsFormSection');
+        const container = document.getElementById('customFieldsFormContainer');
+        container.innerHTML = '';
+        if (!customFields.length) {
+          section.classList.add('hidden');
+          return;
+        }
+        section.classList.remove('hidden');
+        customFields.forEach(f => {
+          const wrap = document.createElement('div');
+          const val = values[f.id] ?? '';
+          if (f.type === 'select') {
+            const opts = (f.options || []).map(o => `<option value="${o}" ${o === val ? 'selected' : ''}>${o}</option>`).join('');
+            wrap.innerHTML = `<label class="block text-xs text-gray-300 mb-1">${f.label}</label><select data-cf="${f.id}" class="input-base text-xs"><option value="">—</option>${opts}</select>`;
+          } else {
+            wrap.innerHTML = `<label class="block text-xs text-gray-300 mb-1">${f.label}</label><input data-cf="${f.id}" type="${f.type === 'number' ? 'number' : 'text'}" step="any" value="${String(val).replace(/"/g, '&quot;')}" class="input-base text-xs" />`;
+          }
+          container.appendChild(wrap);
+        });
+      };
+
+      const renderCustomFieldsList = () => {
+        const list = document.getElementById('customFieldsList');
+        list.innerHTML = '';
+        if (!customFields.length) {
+          list.innerHTML = '<p class="text-[11px] text-gray-500">Пользовательских полей пока нет.</p>';
+          return;
+        }
+        customFields.forEach(f => {
+          const row = document.createElement('div');
+          row.className = 'flex items-center justify-between p-2.5 rounded-xl bg-[#22262b] border border-[#2f353d] text-xs';
+          row.innerHTML = `
+            <div>
+              <span class="font-semibold text-gray-200">${f.label}</span>
+              <span class="text-gray-400 ml-1.5">(${f.type})</span>
+            </div>
+            <button data-del-cf="${f.id}" class="text-red-400 px-2 py-1 rounded-lg bg-red-500/10">Удалить</button>
+          `;
+          row.querySelector('[data-del-cf]').addEventListener('click', () => {
+            customFields = customFields.filter(x => x.id !== f.id);
+            saveData();
+            renderCustomFieldsList();
+            render();
+            showToast('Поле удалено');
+          });
+          list.appendChild(row);
+        });
+      };
+
+      const openModal = (item = null) => {
+        document.getElementById('editItemId').value = item ? item.id : '';
+        document.getElementById('modalTitle').textContent = item ? 'Редактировать транспорт' : 'Добавить транспорт';
+        document.getElementById('vehicleType').value = item ? item.vehicleType : '';
+        document.getElementById('vehicleVolume').value = item && item.vehicleVolume ? item.vehicleVolume : '';
+        document.getElementById('truckNumber').value = item ? item.truckNumber : '';
+        document.getElementById('category').value = item ? item.category : '';
+        document.getElementById('orderDate').value = item ? item.orderDate : todayIso();
+        document.getElementById('vehicleTare').value = item && item.vehicleTare ? item.vehicleTare : '';
+        selectedPriority = item ? item.priority : 10;
+        updatePriorityUI();
+
+        for (let i = 0; i < 5; i++) {
+          const c = item?.cargos?.[i] || {};
+          document.getElementById(`cargoFirm_${i}`).value = c.firm || '';
+          document.getElementById(`cargoLoadingDate_${i}`).value = c.loadingDate || '';
+          document.getElementById(`cargoVol_${i}`).value = c.volume || '';
+          document.getElementById(`cargoNet_${i}`).value = c.netWeight || '';
+          document.getElementById(`cargoGross_${i}`).value = c.grossWeight || '';
+          document.getElementById(`cargoInv_${i}`).value = c.invoiceValue || '';
+          document.getElementById(`cargoCur_${i}`).value = c.invoiceCurrency === 'EUR' ? 'EUR' : 'USD';
+        }
+        renderCustomFieldsForm(item?.customValues || {});
+        recalculateTotals();
+        document.getElementById('transportModal').classList.add('open');
+      };
+
+      const closeModal = () => {
+        document.getElementById('transportModal').classList.remove('open');
+      };
+
+      const saveItem = (e) => {
+        e.preventDefault();
+        const id = document.getElementById('editItemId').value;
+        const cargos = [];
+        for (let i = 0; i < 5; i++) {
+          cargos.push({
+            firm: document.getElementById(`cargoFirm_${i}`).value.trim(),
+            loadingDate: document.getElementById(`cargoLoadingDate_${i}`).value,
+            volume: parseNum(document.getElementById(`cargoVol_${i}`).value),
+            netWeight: parseNum(document.getElementById(`cargoNet_${i}`).value),
+            grossWeight: parseNum(document.getElementById(`cargoGross_${i}`).value),
+            invoiceValue: parseNum(document.getElementById(`cargoInv_${i}`).value),
+            invoiceCurrency: document.getElementById(`cargoCur_${i}`).value === 'EUR' ? 'EUR' : 'USD'
+          });
+        }
+        const customValues = {};
+        document.querySelectorAll('[data-cf]').forEach(el => {
+          customValues[el.dataset.cf] = el.value.trim();
+        });
+
+        const existing = items.find(x => x.id === id);
+        const item = normalizeItem({
+          id: id || undefined,
+          checked: existing ? existing.checked : false,
+          vehicleType: document.getElementById('vehicleType').value.trim(),
+          vehicleVolume: parseNum(document.getElementById('vehicleVolume').value),
+          truckNumber: document.getElementById('truckNumber').value.trim().toUpperCase(),
+          category: document.getElementById('category').value.trim(),
+          orderDate: document.getElementById('orderDate').value || todayIso(),
+          vehicleTare: parseNum(document.getElementById('vehicleTare').value),
+          cargos,
+          customValues,
+          priority: selectedPriority
+        });
+
+        if (id) {
+          items = items.map(x => x.id === id ? item : x);
+          showToast('Запись обновлена');
+        } else {
+          items.unshift(item);
+          showToast('Транспорт добавлен');
+        }
+        saveData();
+        closeModal();
+        render();
+        renderCalendar();
+      };
+
+      const renderSummary = (activeItems) => {
+        const selected = activeItems.filter(x => x.checked);
+        const base = selected.length ? selected : activeItems;
+        document.getElementById('summarySelectedBadge').textContent = selected.length
+          ? `${selected.length} отмечено`
+          : `все: ${activeItems.length}`;
+
+        const vol = base.reduce((s, x) => s + x.totalGoodsVolume, 0);
+        const net = base.reduce((s, x) => s + x.totalNetWeight, 0);
+        const gross = base.reduce((s, x) => s + x.totalGrossWeight, 0);
+        const usd = base.reduce((s, x) => s + x.totalInvoiceUSD, 0);
+        const eur = base.reduce((s, x) => s + x.totalInvoiceEUR, 0);
+
+        document.getElementById('sumVolume').textContent = `${fmtNum(vol)} м³`;
+        document.getElementById('sumNet').textContent = `${fmtNum(net)} кг`;
+        document.getElementById('sumGross').textContent = `${fmtNum(gross)} кг`;
+        document.getElementById('sumInvoice').textContent = fmtMoney(usd, eur);
+
+        const volLimit = Math.max(1, parseNum(settings.volLimit) || 90);
+        const weightLimit = Math.max(1, parseNum(settings.weightLimit) || 22000);
+        document.getElementById('volProgressLabel').textContent = `${fmtNum(vol)} / ${fmtNum(volLimit)} м³`;
+        document.getElementById('weightProgressLabel').textContent = `${fmtNum(gross)} / ${fmtNum(weightLimit)} кг`;
+        document.getElementById('volProgressBar').style.width = `${Math.min(100, (vol / volLimit) * 100)}%`;
+        document.getElementById('weightProgressBar').style.width = `${Math.min(100, (gross / weightLimit) * 100)}%`;
+      };
+
+      const render = () => {
+        const q = document.getElementById('searchInput').value.trim().toLowerCase();
+        const sort = document.getElementById('sortSelect').value;
+
+        let filtered = items.filter(item => {
+          if (!q) return true;
+          const firms = item.cargos.map(c => c.firm).join(' ');
+          const customs = Object.values(item.customValues || {}).join(' ');
+          return `${item.vehicleType} ${item.truckNumber} ${item.category} ${firms} ${customs}`.toLowerCase().includes(q);
+        });
+
+        filtered.sort((a, b) => {
+          if (sort === 'date_asc') return (a.orderDate || '').localeCompare(b.orderDate || '');
+          if (sort === 'priority_desc') return b.priority - a.priority;
+          if (sort === 'priority_asc') return a.priority - b.priority;
+          if (sort === 'volume_desc') return b.totalGoodsVolume - a.totalGoodsVolume;
+          return (b.orderDate || '').localeCompare(a.orderDate || '');
+        });
+
+        renderSummary(filtered);
+
+        const container = document.getElementById('cardsContainer');
+        const empty = document.getElementById('emptyState');
+        container.innerHTML = '';
+
+        if (!filtered.length) {
+          empty.classList.remove('hidden');
+          return;
+        }
+        empty.classList.add('hidden');
+
+        filtered.forEach(item => {
+          const filledCargos = item.cargos.filter(c => c.firm || c.loadingDate || c.volume || c.netWeight || c.grossWeight || c.invoiceValue);
+          const color = PRIORITY_COLORS[item.priority] || '#f97316';
+          const card = document.createElement('div');
+          card.className = `card p-3.5 space-y-2.5 ${item.checked ? 'border-orange-500/60 bg-[#201e1c]' : ''}`;
+
+          const cargosHtml = filledCargos.map((c, idx) => `
+            <div class="text-[11px] bg-[#22262b] rounded-lg px-2.5 py-2 border border-[#2f353d] space-y-0.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-semibold text-gray-100 truncate">${c.firm || `Груз ${idx + 1}`}</span>
+                ${c.loadingDate ? `<span class="text-[10px] text-orange-300 shrink-0">${fmtDate(c.loadingDate)}</span>` : ''}
+              </div>
+              <div class="text-gray-400 flex flex-wrap gap-x-2.5 gap-y-0.5">
+                ${c.volume ? `<span>${fmtNum(c.volume)} м³</span>` : ''}
+                ${c.netWeight ? `<span>Нетто: ${fmtNum(c.netWeight)} кг</span>` : ''}
+                ${c.grossWeight ? `<span>Брутто: ${fmtNum(c.grossWeight)} кг</span>` : ''}
+                ${c.invoiceValue ? `<span class="text-orange-300 font-medium">${c.invoiceCurrency === 'EUR' ? '€' : '$'}${fmtNum(c.invoiceValue)}</span>` : ''}
+              </div>
+            </div>
+          `).join('');
+
+          const cfHtml = customFields.filter(f => item.customValues?.[f.id]).map(f =>
+            `<span class="text-[10px] px-2 py-0.5 rounded-md bg-[#22262b] border border-[#2f353d] text-gray-300">${f.label}: <b class="text-white">${item.customValues[f.id]}</b></span>`
+          ).join('');
+
+          card.innerHTML = `
+            <div class="flex items-start gap-2.5">
+              <button data-check="${item.id}" class="mt-0.5 w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0 transition ${item.checked ? 'bg-orange-500 border-orange-500 text-white' : 'border-gray-500 text-transparent'}">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+              </button>
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="font-bold text-sm truncate">${item.vehicleType} ${item.vehicleVolume ? `· ${fmtNum(item.vehicleVolume)} м³` : ''}</div>
+                  <span class="text-[11px] font-bold px-2 py-0.5 rounded-full text-white shrink-0" style="background:${color}">${item.priority}</span>
+                </div>
+                <div class="text-[11px] text-gray-400 flex flex-wrap gap-x-2.5 gap-y-0.5 mt-0.5">
+                  ${item.truckNumber ? `<span class="text-orange-300 font-semibold">${item.truckNumber}</span>` : ''}
+                  ${item.category ? `<span>${item.category}</span>` : ''}
+                  ${item.orderDate ? `<span>${fmtDate(item.orderDate)}</span>` : ''}
+                </div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-[11px]">
+              <div class="bg-[#22262b] rounded-lg px-2 py-1.5">
+                <div class="text-[10px] text-gray-400">Объем товара</div>
+                <div class="font-bold text-orange-300">${fmtNum(item.totalGoodsVolume)} м³</div>
+              </div>
+              <div class="bg-[#22262b] rounded-lg px-2 py-1.5">
+                <div class="text-[10px] text-gray-400">Тара транспорта</div>
+                <div class="font-semibold">${fmtNum(item.vehicleTare)} кг</div>
+              </div>
+              <div class="bg-[#22262b] rounded-lg px-2 py-1.5">
+                <div class="text-[10px] text-gray-400">Нетто / Брутто</div>
+                <div class="font-semibold">${fmtNum(item.totalNetWeight)} / ${fmtNum(item.totalGrossWeight)}</div>
+              </div>
+              <div class="bg-[#22262b] rounded-lg px-2 py-1.5">
+                <div class="text-[10px] text-gray-400">Сумма</div>
+                <div class="font-bold text-orange-300 truncate">${fmtMoney(item.totalInvoiceUSD, item.totalInvoiceEUR)}</div>
+              </div>
+            </div>
+
+            ${cargosHtml ? `<div class="space-y-1.5">${cargosHtml}</div>` : ''}
+            ${cfHtml ? `<div class="flex flex-wrap gap-1.5">${cfHtml}</div>` : ''}
+
+            <div class="flex justify-end gap-2 pt-1">
+              <button data-edit="${item.id}" class="btn-secondary px-3 py-1.5 text-xs">Изменить</button>
+              <button data-del="${item.id}" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-red-500/15 border border-red-500/30 text-red-300">Удалить</button>
+            </div>
+          `;
+
+          card.querySelector('[data-check]').addEventListener('click', () => {
+            item.checked = !item.checked;
+            saveData();
+            render();
+          });
+          card.querySelector('[data-edit]').addEventListener('click', () => openModal(item));
+          card.querySelector('[data-del]').addEventListener('click', () => {
+            if (confirm('Удалить эту запись транспорта?')) {
+              items = items.filter(x => x.id !== item.id);
+              saveData();
+              render();
+              renderCalendar();
+              showToast('Запись удалена');
+            }
+          });
+          container.appendChild(card);
+        });
+      };
+
+      const renderCalendar = () => {
+        const y = calDate.getFullYear();
+        const m = calDate.getMonth();
+        const label = new Date(y, m, 1).toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' });
+        document.getElementById('calMonthLabel').textContent = label;
+
+        const firstDay = (new Date(y, m, 1).getDay() + 6) % 7;
+        const daysInMonth = new Date(y, m + 1, 0).getDate();
+        const grid = document.getElementById('calGrid');
+        grid.innerHTML = '';
+
+        for (let i = 0; i < firstDay; i++) grid.appendChild(document.createElement('div'));
+
+        for (let d = 1; d <= daysInMonth; d++) {
+          const iso = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+          const count = items.filter(x => x.orderDate === iso).length;
+          const btn = document.createElement('button');
+          btn.className = `h-10 rounded-xl text-xs font-medium relative flex items-center justify-center transition ${
+            calSelectedIso === iso
+              ? 'bg-orange-500 text-white font-bold'
+              : count > 0
+                ? 'bg-orange-500/20 text-orange-200 border border-orange-500/40'
+                : 'bg-[#22262b] text-gray-300'
+          }`;
+          btn.innerHTML = `<span>${d}</span>${count ? `<span class="w-1.5 h-1.5 rounded-full bg-orange-400 absolute bottom-1"></span>` : ''}`;
+          btn.addEventListener('click', () => {
+            calSelectedIso = iso;
+            renderCalendar();
+          });
+          grid.appendChild(btn);
+        }
+
+        const title = document.getElementById('calSelectedTitle');
+        const list = document.getElementById('calDayItems');
+        if (!calSelectedIso) {
+          title.textContent = 'Выберите дату';
+          list.innerHTML = '<p class="text-gray-500">Нажмите на день, чтобы увидеть транспорт.</p>';
+          return;
+        }
+        const dayItems = items.filter(x => x.orderDate === calSelectedIso);
+        title.textContent = `Транспорт на ${fmtDate(calSelectedIso)} (${dayItems.length})`;
+        list.innerHTML = dayItems.length
+          ? dayItems.map(x => `<div class="p-2.5 rounded-xl bg-[#22262b] border border-[#2f353d] flex justify-between items-center"><div><div class="font-semibold text-white">${x.vehicleType} ${x.truckNumber ? `(${x.truckNumber})` : ''}</div><div class="text-[11px] text-gray-400">${fmtNum(x.totalGoodsVolume)} м³ · ${fmtMoney(x.totalInvoiceUSD, x.totalInvoiceEUR)}</div></div><span class="px-2 py-0.5 rounded-full text-[10px] font-bold text-white" style="background:${PRIORITY_COLORS[x.priority]}">${x.priority}</span></div>`).join('')
+          : '<p class="text-gray-500">На эту дату записей нет.</p>';
+      };
+
+      const exportJsonBackup = () => {
+        const payload = { version: 2, exportedAt: new Date().toISOString(), settings, customFields, items };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `cargo_backup_${todayIso()}.json`;
+        a.click();
+        URL.revokeObjectURL(a.href);
+        showToast('JSON-бэкап скачан');
+      };
+
+      const exportCsv = () => {
+        const headers = [
+          'Тип транспорта', 'Объем транспорта (м3)', 'Номер машины', 'Категория', 'Дата заказа',
+          'Тара транспорта (кг)', 'Объем товара (м3)', 'Общий вес нетто (кг)', 'Общий вес брутто (кг)',
+          'Сумма USD', 'Сумма EUR', 'Приоритет'
+        ];
+        for (let i = 1; i <= 5; i++) {
+          headers.push(`Фирма ${i}`, `Дата погрузки ${i}`, `Объем груза ${i}`, `Вес нетто ${i}`, `Вес брутто ${i}`, `Стоимость инвойса ${i}`, `Валюта инвойса ${i}`);
+        }
+        customFields.forEach(f => headers.push(f.label));
+
+        const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+        const rows = [headers.map(esc).join(';')];
+        items.forEach(x => {
+          const row = [
+            x.vehicleType, x.vehicleVolume, x.truckNumber, x.category, fmtDate(x.orderDate),
+            x.vehicleTare, x.totalGoodsVolume, x.totalNetWeight, x.totalGrossWeight,
+            x.totalInvoiceUSD, x.totalInvoiceEUR, x.priority
+          ];
+          x.cargos.forEach(c => {
+            row.push(c.firm, fmtDate(c.loadingDate), c.volume, c.netWeight, c.grossWeight, c.invoiceValue, c.invoiceCurrency);
+          });
+          customFields.forEach(f => row.push(x.customValues?.[f.id] || ''));
+          rows.push(row.map(esc).join(';'));
+        });
+
+        const blob = new Blob(['\uFEFF' + rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `cargo_tracker_${todayIso()}.csv`;
+        a.click();
+        URL.revokeObjectURL(a.href);
+        showToast('CSV экспортирован');
+      };
+
+      const switchTab = (tab) => {
+        document.getElementById('viewTransport').classList.toggle('hidden', tab !== 'transport');
+        document.getElementById('viewCalendar').classList.toggle('hidden', tab !== 'calendar');
+        document.getElementById('viewSettings').classList.toggle('hidden', tab !== 'settings');
+        document.getElementById('fabAddBtn').classList.toggle('hidden', tab !== 'transport');
+        const titles = { transport: 'Транспорт', calendar: 'Календарь', settings: 'Мое' };
+        document.getElementById('headerTitle').textContent = titles[tab] || 'Транспорт';
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+        if (tab === 'calendar') renderCalendar();
+      };
+
+      document.addEventListener('DOMContentLoaded', () => {
+        loadData();
+        buildCargoBlocks();
+        buildPriorityControls();
+        renderCustomFieldsList();
+        render();
+
+        document.getElementById('openAddTopBtn').addEventListener('click', () => openModal());
+        document.getElementById('fabAddBtn').addEventListener('click', () => openModal());
+        document.getElementById('emptyAddBtn').addEventListener('click', () => openModal());
+        document.getElementById('closeModalBtn').addEventListener('click', closeModal);
+        document.getElementById('cancelModalBtn').addEventListener('click', closeModal);
+        document.getElementById('transportForm').addEventListener('submit', saveItem);
+        document.getElementById('transportForm').addEventListener('input', (e) => {
+          if (e.target.classList.contains('cargo-calc')) recalculateTotals();
+        });
+        document.getElementById('transportForm').addEventListener('change', (e) => {
+          if (e.target.classList.contains('cargo-calc')) recalculateTotals();
+        });
+
+        document.getElementById('searchInput').addEventListener('input', render);
+        document.getElementById('sortSelect').addEventListener('change', render);
+        document.getElementById('toggleSummaryBtn').addEventListener('click', () => {
+          summaryOpen = !summaryOpen;
+          document.getElementById('summaryBody').classList.toggle('hidden', !summaryOpen);
+          document.getElementById('summaryChevron').style.transform = summaryOpen ? '' : 'rotate(-90deg)';
+        });
+
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+          btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+        });
+
+        document.getElementById('calPrevBtn').addEventListener('click', () => { calDate.setMonth(calDate.getMonth() - 1); renderCalendar(); });
+        document.getElementById('calNextBtn').addEventListener('click', () => { calDate.setMonth(calDate.getMonth() + 1); renderCalendar(); });
+
+        document.getElementById('saveLimitsBtn').addEventListener('click', () => {
+          settings.volLimit = parseNum(document.getElementById('settingVolLimit').value) || 90;
+          settings.weightLimit = parseNum(document.getElementById('settingWeightLimit').value) || 22000;
+          saveData();
+          render();
+          showToast('Лимиты сохранены');
+        });
+
+        document.getElementById('exportJsonBtn').addEventListener('click', exportJsonBackup);
+        document.getElementById('exportCsvBtn').addEventListener('click', exportCsv);
+        document.getElementById('importJsonBtn').addEventListener('click', () => document.getElementById('importJsonFile').click());
+        document.getElementById('importJsonFile').addEventListener('change', (e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            try {
+              const data = JSON.parse(reader.result);
+              if (Array.isArray(data.items)) items = data.items.map(normalizeItem);
+              if (data.settings) settings = { ...DEFAULT_SETTINGS, ...data.settings };
+              if (Array.isArray(data.customFields)) customFields = data.customFields;
+              saveData();
+              renderCustomFieldsList();
+              render();
+              renderCalendar();
+              showToast('Бэкап восстановлен');
+            } catch {
+              showToast('Ошибка чтения JSON');
+            }
+          };
+          reader.readAsText(file);
+          e.target.value = '';
+        });
+
+        document.getElementById('newFieldType').addEventListener('change', (e) => {
+          document.getElementById('newFieldOptions').classList.toggle('hidden', e.target.value !== 'select');
+        });
+        document.getElementById('addCustomFieldBtn').addEventListener('click', () => {
+          const label = document.getElementById('newFieldLabel').value.trim();
+          const type = document.getElementById('newFieldType').value;
+          const optsRaw = document.getElementById('newFieldOptions').value;
+          if (!label) return showToast('Введите название поля');
+          customFields.push({
+            id: 'cf_' + Date.now(),
+            label,
+            type,
+            options: type === 'select' ? optsRaw.split(',').map(s => s.trim()).filter(Boolean) : []
+          });
+          document.getElementById('newFieldLabel').value = '';
+          document.getElementById('newFieldOptions').value = '';
+          saveData();
+          renderCustomFieldsList();
+          showToast('Поле добавлено');
+        });
+
+        document.getElementById('clearAllBtn').addEventListener('click', () => {
+          if (confirm('Точно удалить все записи транспорта?')) {
+            items = [];
+            saveData();
+            render();
+            renderCalendar();
+            showToast('Все данные очищены');
+          }
+        });
+      });
+    })();
+  </script>
+</body>
+</html>
